@@ -739,5 +739,114 @@ if ('speechSynthesis' in window) {
   speechSynthesis.onvoiceschanged = toonLoadVoices;
   }
 </script>
+  <!-- ToonAI Studio Video Editor -->
+<section id="toonVideoEditor" style="background:#202338;color:white;padding:18px;margin:15px;border-radius:15px;">
+
+  <h2 style="color:#a78bfa;">🎬 ToonAI Video Editor</h2>
+
+  <label>📁 मोबाइल से वीडियो चुनें</label>
+  <input id="toonVideoFile" type="file" accept="video/*"
+    style="width:100%;padding:12px;margin:12px 0;">
+
+  <video id="toonPreview" controls playsinline
+    style="width:100%;background:black;border-radius:12px;">
+  </video>
+
+  <p id="toonVideoStatus">अपना वीडियो चुनें।</p>
+
+  <label>✂️ वीडियो शुरू होने का समय (Seconds)</label>
+  <input id="toonStart" type="number" min="0" value="0"
+    style="width:100%;padding:12px;margin:10px 0;">
+
+  <label>वीडियो खत्म होने का समय (Seconds)</label>
+  <input id="toonEnd" type="number" min="0" value="10"
+    style="width:100%;padding:12px;margin:10px 0;">
+
+  <button id="toonPlayPart"
+    style="width:100%;padding:14px;background:#8055e8;color:white;border:0;border-radius:10px;margin-top:12px;">
+    ▶ चुना हुआ वीडियो चलाएँ
+  </button>
+
+  <button id="toonPause"
+    style="width:100%;padding:14px;background:#39445c;color:white;border:0;border-radius:10px;margin-top:10px;">
+    ⏸ वीडियो रोकें
+  </button>
+
+</section>
+
+<script>
+(function(){
+
+  const file = document.getElementById("toonVideoFile");
+  const video = document.getElementById("toonPreview");
+  const start = document.getElementById("toonStart");
+  const end = document.getElementById("toonEnd");
+  const status = document.getElementById("toonVideoStatus");
+  const play = document.getElementById("toonPlayPart");
+  const pause = document.getElementById("toonPause");
+
+  let videoURL = null;
+  let clipEnd = 0;
+
+  file.addEventListener("change", function(){
+
+    const selected = file.files[0];
+    if(!selected) return;
+
+    if(videoURL) URL.revokeObjectURL(videoURL);
+
+    videoURL = URL.createObjectURL(selected);
+    video.src = videoURL;
+
+    video.onloadedmetadata = function(){
+      start.value = 0;
+      end.value = Math.floor(video.duration);
+      status.textContent =
+        "✅ वीडियो तैयार! अवधि: " +
+        video.duration.toFixed(1) + " सेकंड";
+    };
+
+  });
+
+  play.addEventListener("click", function(){
+
+    if(!video.src || !Number.isFinite(video.duration)){
+      status.textContent = "पहले वीडियो अपलोड करें।";
+      return;
+    }
+
+    const s = Number(start.value);
+    const e = Number(end.value);
+
+    if(!Number.isFinite(s) || !Number.isFinite(e) ||
+       s < 0 || e <= s || e > video.duration){
+      status.textContent = "समय सही चुनें।";
+      return;
+    }
+
+    clipEnd = e;
+    video.currentTime = s;
+
+    video.play().catch(function(){
+      status.textContent = "वीडियो चलाने के लिए Play दबाएँ।";
+    });
+
+  });
+
+  video.addEventListener("timeupdate", function(){
+    if(clipEnd > 0 && video.currentTime >= clipEnd){
+      video.pause();
+      clipEnd = 0;
+    }
+  });
+
+  pause.addEventListener("click", function(){
+    video.pause();
+    clipEnd = 0;
+  });
+
+})();
+</script>
+<!-- End ToonAI Video Editor -->
 </body>
 </html>
