@@ -848,5 +848,154 @@ if ('speechSynthesis' in window) {
 })();
 </script>
 <!-- End ToonAI Video Editor -->
+  <!-- ToonAI Studio Background Music Editor -->
+<section id="toonAudioEditor"
+style="background:#202338;color:white;padding:18px;margin:15px;border-radius:15px;">
+
+  <h2 style="color:#a78bfa;">🎵 Background Music Editor</h2>
+
+  <label>📁 मोबाइल से Music चुनें</label>
+  <input id="toonMusicFile" type="file"
+  accept="audio/*"
+  style="width:100%;padding:12px;margin:12px 0;">
+
+  <audio id="toonMusicPreview" controls loop
+  style="width:100%;margin:10px 0;"></audio>
+
+  <p id="toonMusicStatus">अपना Background Music चुनें।</p>
+
+  <button id="toonMusicPlay"
+  style="width:100%;padding:13px;background:#8055e8;color:white;border:0;border-radius:10px;margin:8px 0;">
+  ▶ Music चलाएँ
+  </button>
+
+  <button id="toonMusicPause"
+  style="width:100%;padding:13px;background:#39445c;color:white;border:0;border-radius:10px;margin:8px 0;">
+  ⏸ Music रोकें
+  </button>
+
+  <hr style="border-color:#39445c;margin:18px 0;">
+
+  <label>🎵 Music Volume: <span id="toonMusicValue">70%</span></label>
+  <input id="toonMusicVolume" type="range"
+  min="0" max="100" value="70"
+  style="width:100%;margin:15px 0;">
+
+  <label>🎬 Video Volume: <span id="toonVideoValue">100%</span></label>
+  <input id="toonVideoVolume" type="range"
+  min="0" max="100" value="100"
+  style="width:100%;margin:15px 0;">
+
+  <button id="toonMusicMute"
+  style="width:100%;padding:13px;background:#39445c;color:white;border:0;border-radius:10px;margin-top:12px;">
+  🔇 Music Mute करें
+  </button>
+
+</section>
+
+<script>
+(function(){
+
+  const musicFile = document.getElementById("toonMusicFile");
+  const music = document.getElementById("toonMusicPreview");
+  const video = document.getElementById("toonPreview");
+
+  const status = document.getElementById("toonMusicStatus");
+  const musicVolume = document.getElementById("toonMusicVolume");
+  const videoVolume = document.getElementById("toonVideoVolume");
+
+  const musicValue = document.getElementById("toonMusicValue");
+  const videoValue = document.getElementById("toonVideoValue");
+
+  const playButton = document.getElementById("toonMusicPlay");
+  const pauseButton = document.getElementById("toonMusicPause");
+  const muteButton = document.getElementById("toonMusicMute");
+
+  let musicURL = null;
+
+  music.volume = 0.7;
+  video.volume = 1;
+
+  musicFile.addEventListener("change", function(){
+
+    const file = musicFile.files[0];
+    if(!file) return;
+
+    if(musicURL) URL.revokeObjectURL(musicURL);
+
+    musicURL = URL.createObjectURL(file);
+    music.src = musicURL;
+
+    status.textContent = "✅ Music तैयार है: " + file.name;
+
+  });
+
+  musicVolume.addEventListener("input", function(){
+
+    music.volume = Number(musicVolume.value) / 100;
+    musicValue.textContent = musicVolume.value + "%";
+
+  });
+
+  videoVolume.addEventListener("input", function(){
+
+    video.volume = Number(videoVolume.value) / 100;
+    videoValue.textContent = videoVolume.value + "%";
+
+  });
+
+  playButton.addEventListener("click", function(){
+
+    if(!music.src){
+      status.textContent = "पहले Music अपलोड करें।";
+      return;
+    }
+
+    music.play().then(function(){
+      status.textContent = "🎵 Background Music चल रहा है।";
+    }).catch(function(){
+      status.textContent = "Music चलाने के लिए दोबारा Play दबाएँ।";
+    });
+
+  });
+
+  pauseButton.addEventListener("click", function(){
+    music.pause();
+    status.textContent = "⏸ Music रोक दिया गया।";
+  });
+
+  muteButton.addEventListener("click", function(){
+
+    music.muted = !music.muted;
+
+    muteButton.textContent = music.muted
+      ? "🔊 Music Unmute करें"
+      : "🔇 Music Mute करें";
+
+  });
+
+  // Video के साथ Background Music चलाएँ
+  video.addEventListener("play", function(){
+
+    if(music.src){
+      music.play().catch(function(){
+        status.textContent = "Music के लिए Play दबाएँ।";
+      });
+    }
+
+  });
+
+  video.addEventListener("pause", function(){
+    music.pause();
+  });
+
+  video.addEventListener("ended", function(){
+    music.pause();
+  });
+
+})();
+</script>
+<!-- End Background Music Editor -->
+  
 </body>
 </html>
