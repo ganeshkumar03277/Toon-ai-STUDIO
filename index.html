@@ -996,6 +996,296 @@ style="background:#202338;color:white;padding:18px;margin:15px;border-radius:15p
 })();
 </script>
 <!-- End Background Music Editor -->
+  <!-- ToonAI Studio Final Video Export -->
+<section id="toonFinalExport"
+style="background:#202338;color:white;padding:18px;margin:15px;border-radius:15px;">
+
+  <h2 style="color:#a78bfa;">🎬 Final Video Export</h2>
+
+  <label>📺 Video Quality चुनें</label>
+  <select id="toonExportQuality"
+  style="width:100%;padding:13px;margin:12px 0;border-radius:8px;">
+    <option value="720">720p HD</option>
+    <option value="1080" selected>1080p Full HD</option>
+  </select>
+
+  <p id="toonExportStatus">अपना वीडियो तैयार करें।</p>
+
+  <progress id="toonExportProgress"
+  value="0" max="100"
+  style="width:100%;height:18px;"></progress>
+
+  <p id="toonExportPercent">0%</p>
+
+  <button id="toonExportStart"
+  style="width:100%;padding:15px;background:#8055e8;color:white;border:0;border-radius:10px;font-size:17px;">
+  🎬 Export Video शुरू करें
+  </button>
+
+  <a id="toonExportDownload"
+  style="display:none;margin-top:15px;padding:15px;background:#16834a;color:white;text-align:center;border-radius:10px;text-decoration:none;">
+  ⬇️ वीडियो डाउनलोड करें
+  </a>
+
+</section>
+
+<script>
+(function(){
+
+  const video = document.getElementById("toonPreview");
+  const music = document.getElementById("toonMusicPreview");
+
+  const quality = document.getElementById("toonExportQuality");
+  const startButton = document.getElementById("toonExportStart");
+  const status = document.getElementById("toonExportStatus");
+  const progress = document.getElementById("toonExportProgress");
+  const percent = document.getElementById("toonExportPercent");
+  const download = document.getElementById("toonExportDownload");
+
+  let recorder = null;
+  let audioContext = null;
+  let animationFrame = null;
+  let exportRunning = false;
+
+  startButton.addEventListener("click", async function(){
+
+    if(exportRunning) return;
+
+    if(!video.src || !video.videoWidth){
+      status.textContent = "पहले वीडियो अपलोड करें।";
+      return;
+    }
+
+    if(!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream){
+      status.textContent = "आपका ब्राउज़र Video Export सपोर्ट नहीं करता।";
+      return;
+    }
+
+    const startInput = document.getElementById("toonStart");
+    const endInput = document.getElementById("toonEnd");
+
+    const clipStart = startInput && startInput.value !== ""
+      ? Math.max(0, Number(startInput.value)) : 0;
+
+    const clipEnd = endInput && endInput.value !== ""
+      ? Math.min(video.duration, Number(endInput.value))
+      : video.duration;
+
+    if(!Number.isFinite(clipEnd) || clipEnd <= clipStart){
+      status.textContent = "Start और End Time सही चुनें।";
+      return;
+    }
+
+    const height = Number(quality.value);
+    const width = Math.round(height * 16 / 9);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext("2d");
+
+    let canvasStream = null;
+    let audioDestination = null;
+
+    try {
+
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+      const videoSource = audioContext.createMediaElementSource(video);
+      videoSource.connect(audioContext.destination);
+
+      audioDestination = audioContext.createMediaStreamDestination();
+
+      videoSource.connect(audioDestination);
+
+      if(music && music.src){
+        const musicSource = audioContext.createMediaElementSource(music);
+        musicSource.connect(audioContext.destination);
+        musicSource.connect(audioDestination);
+      }
+
+      await audioContext.resume();
+
+      canvasStream = canvas.captureStream(30);
+
+      const finalStream = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...audioDestination.stream.getAudioTracks()
+      ]);
+
+      const formats = [
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+
+      const mimeType = formats.find(type =>
+        MediaRecorder.isTypeSupported(type)
+      );
+
+      if(!mimeType){
+        throw new Error("Supported video format नहीं मिला।");
+      }
+
+      recorder = new MediaRecorder(finalStream, {
+        mimeType: mimeType,
+        videoBitsPerSecond: height === 1080 ? 5000000 : 2500000
+      });
+
+      const chunks = [];
+
+      recorder.ondataavailable = function(event){
+        if(event.data && event.data.size > 0){
+          chunks.push(event.data);
+        }
+      };
+
+      recorder.onstop = function(){
+
+        const blob = new Blob(chunks, {type:mimeType});
+        const url = URL.createObjectURL(blob);
+
+        const extension = mimeType.includes("mp4") ? "mp4" : "webm";
+
+        download.href = url;
+        download.download = "ToonAI-Studio-Video." + extension;
+        download.style.display = "block";
+
+        status.textContent = "✅ Export पूरा हुआ! Format: " + extension.toUpperCase();
+
+        progress.value = 100;
+        percent.textContent = "100%";
+
+        canvasStream.getTracks().forEach(track => track.stop());
+        finalStream.getTracks().forEach(track => track.stop());
+
+        video.pause();
+        if(music) music.pause();
+
+        if(audioContext && audioContext.state !== "closed"){
+          audioContext.close();
+        }
+
+        exportRunning = false;
+        startButton.disabled = false;
+        startButton.textContent = "🎬 फिर से Export करें";
+
+      };
+
+      download.style.display = "none";
+      progress.value = 0;
+      percent.textContent = "0%";
+
+      video.currentTime = clipStart;
+
+      await new Promise(resolve => {
+        if(video.readyState >= 2){
+          resolve();
+        } else {
+          video.addEventListener("loadeddata", resolve, {once:true});
+        }
+      });
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0,0,width,height);
+
+      function drawFrame(){
+        if(!exportRunning) return;
+
+        ctx.drawImage(video,0,0,width,height);
+
+        const elapsed = Math.max(0,video.currentTime - clipStart);
+        const total = clipEnd - clipStart;
+
+        const value = Math.min(99,Math.floor(elapsed / total * 100));
+
+        progress.value = value;
+        percent.textContent = value + "%";
+
+        if(video.currentTime >= clipEnd){
+          finishExport();
+          return;
+        }
+
+        animationFrame = requestAnimationFrame(drawFrame);
+      }
+
+      function finishExport(){
+        if(!exportRunning) return;
+
+        exportRunning = false;
+        cancelAnimationFrame(animationFrame);
+
+        video.pause();
+        if(music) music.pause();
+
+        if(recorder && recorder.state === "recording"){
+          recorder.stop();
+        }
+      }
+
+      video.addEventListener("ended", finishExport, {once:true});
+
+      video.addEventListener("timeupdate", function checkEnd(){
+        if(video.currentTime >= clipEnd){
+          video.removeEventListener("timeupdate",checkEnd);
+          finishExport();
+        }
+      });
+
+      if(music && music.src){
+        music.currentTime = 0;
+        music.volume = Number(
+          document.getElementById("toonMusicVolume").value
+        ) / 100;
+        music.muted = false;
+      }
+
+      video.volume = Number(
+        document.getElementById("toonVideoVolume").value
+      ) / 100;
+
+      recorder.start(1000);
+      exportRunning = true;
+
+      startButton.disabled = true;
+      startButton.textContent = "⏳ Export हो रहा है...";
+      status.textContent = "वीडियो Export हो रहा है...";
+
+      drawFrame();
+
+      await video.play();
+
+      if(music && music.src){
+        await music.play();
+      }
+
+    } catch(error){
+
+      exportRunning = false;
+      startButton.disabled = false;
+      status.textContent = "Export Error: " + error.message;
+
+      if(recorder && recorder.state === "recording"){
+        recorder.stop();
+      } else {
+        if(canvasStream){
+          canvasStream.getTracks().forEach(track => track.stop());
+        }
+        if(audioContext && audioContext.state !== "closed"){
+          audioContext.close();
+        }
+      }
+
+    }
+
+  });
+
+})();
+</script>
+<!-- End ToonAI Final Video Export -->
   
 </body>
 </html>
